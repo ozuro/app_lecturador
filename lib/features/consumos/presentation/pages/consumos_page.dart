@@ -63,9 +63,6 @@ class _ConsumosViewState extends ConsumerState<ConsumosView> {
       final matchesPending = !onlyPending || !conexion.tieneLecturaRegistrada;
       return matchesSearch && matchesPending;
     }).toList();
-    final pendingCount = filteredData
-        .where((conexion) => !conexion.tieneLecturaRegistrada)
-        .length;
 
     return Container(
       color: const Color(0xFFF4F7FB),
@@ -73,7 +70,7 @@ class _ConsumosViewState extends ConsumerState<ConsumosView> {
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
         children: [
           Container(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(24),
@@ -89,89 +86,69 @@ class _ConsumosViewState extends ConsumerState<ConsumosView> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFEAF2FF),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.tune_rounded,
-                        color: Color(0xFF0F4C81),
-                        size: 18,
+                    Expanded(
+                      flex: 3,
+                      child: MonthSelector(
+                        compact: true,
+                        selectedMonth: state.month,
+                        trailing: _ReadingProgress(
+                          registered: state.lecturasRegistradas,
+                          total: state.totalConexiones,
+                        ),
+                        onChanged: (year, month) {
+                          ref
+                              .read(consumoNotifierProvider.notifier)
+                              .loadConsumos(
+                                year: year,
+                                month: month,
+                                direccionId: state.direccionId,
+                              );
+                        },
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Control de lecturas',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                            ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 2,
+                      child: DropdownButtonFormField<String?>(
+                        key: ValueKey(state.direccionId),
+                        initialValue: state.direccionId,
+                        isDense: true,
+                        isExpanded: true,
+                        style: const TextStyle(
+                            fontSize: 12, color: Color(0xFF243447)),
+                        decoration: const InputDecoration(
+                          labelText: 'Barrio',
+                          contentPadding:
+                              EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+                        ),
+                        items: [
+                          const DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text('Todos los barrios',
+                                overflow: TextOverflow.ellipsis),
                           ),
-                          SizedBox(height: 2),
-                          Text(
-                            'Filtra y revisa el avance.',
-                            style: TextStyle(
-                              fontSize: 13,
-                              height: 1.25,
-                              color: Color(0xFF526074),
+                          ...state.direcciones.map(
+                            (direccion) => DropdownMenuItem<String?>(
+                              value: direccion.id?.toString(),
+                              child: Text(direccion.nombre,
+                                  overflow: TextOverflow.ellipsis),
                             ),
                           ),
                         ],
+                        onChanged: (value) {
+                          final parts = state.month.split('-');
+                          ref
+                              .read(consumoNotifierProvider.notifier)
+                              .loadConsumos(
+                                year: parts.first,
+                                month: parts.last,
+                                direccionId: value,
+                              );
+                        },
                       ),
                     ),
                   ],
-                ),
-                const SizedBox(height: 10),
-                MonthSelector(
-                  selectedMonth: state.month,
-                  onChanged: (year, month) {
-                    ref.read(consumoNotifierProvider.notifier).loadConsumos(
-                          year: year,
-                          month: month,
-                          direccionId: state.direccionId,
-                        );
-                  },
-                ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String?>(
-                  key: ValueKey(state.direccionId),
-                  initialValue: state.direccionId,
-                  isDense: true,
-                  decoration: const InputDecoration(
-                    hintText: 'Todas las direcciones',
-                    prefixIcon: Icon(Icons.location_city_outlined, size: 18),
-                    contentPadding:
-                        EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-                  ),
-                  items: [
-                    const DropdownMenuItem<String?>(
-                      value: null,
-                      child: Text('Todas las direcciones'),
-                    ),
-                    ...state.direcciones.map(
-                      (direccion) => DropdownMenuItem<String?>(
-                        value: direccion.id?.toString(),
-                        child: Text(direccion.descripcionCorta),
-                      ),
-                    ),
-                  ],
-                  onChanged: (value) {
-                    final parts = state.month.split('-');
-                    ref.read(consumoNotifierProvider.notifier).loadConsumos(
-                          year: parts.first,
-                          month: parts.last,
-                          direccionId: value,
-                        );
-                  },
                 ),
                 const SizedBox(height: 8),
                 Wrap(
@@ -217,39 +194,6 @@ class _ConsumosViewState extends ConsumerState<ConsumosView> {
             ),
           ),
           const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _CompactSummaryCard(
-                  color: const Color(0xFFE8F7EF),
-                  accentColor: const Color(0xFF1F9D68),
-                  title: 'Registradas',
-                  value: state.lecturasRegistradas.toString(),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _CompactSummaryCard(
-                  color: const Color(0xFFFFECE9),
-                  accentColor: const Color(0xFFC44536),
-                  title: 'Faltantes',
-                  value: state.lecturasFaltantes.toString(),
-                  isActive: onlyPending,
-                  onTap: () {
-                    ref.read(consumoOnlyPendingProvider.notifier).state =
-                        !onlyPending;
-                  },
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          _ListSectionHeader(
-            visibleCount: filteredData.length,
-            pendingCount: pendingCount,
-            onlyPending: onlyPending,
-          ),
-          const SizedBox(height: 8),
           Container(
             height: MediaQuery.of(context).size.height * 0.62,
             padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
@@ -286,169 +230,21 @@ class _SearchPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF6FAFF),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFD7E8FF)),
+    return TextField(
+      decoration: InputDecoration(
+        hintText: 'Buscar cliente o direccion',
+        isDense: true,
+        prefixIcon: const Icon(Icons.search_rounded, size: 18),
+        fillColor: const Color(0xFFF6FAFF),
+        filled: true,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFFD7E8FF)),
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFDCEEFE),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(
-                  Icons.search_rounded,
-                  color: Color(0xFF0F4C81),
-                  size: 16,
-                ),
-              ),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'Buscar cliente o direccion',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF102A43),
-                  ),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: const Text(
-                  'Rapido',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF526074),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            decoration: InputDecoration(
-              hintText: 'Buscar cliente o direccion',
-              isDense: true,
-              prefixIcon: const Icon(Icons.manage_search_rounded, size: 18),
-              fillColor: Colors.white,
-              filled: true,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 12,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide.none,
-              ),
-            ),
-            onChanged: onChanged,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ListSectionHeader extends StatelessWidget {
-  const _ListSectionHeader({
-    required this.visibleCount,
-    required this.pendingCount,
-    required this.onlyPending,
-  });
-
-  final int visibleCount;
-  final int pendingCount;
-  final bool onlyPending;
-
-  @override
-  Widget build(BuildContext context) {
-    final subtitle = onlyPending
-        ? 'Mostrando solo conexiones pendientes.'
-        : pendingCount > 0
-            ? '$pendingCount pendientes por registrar en esta lista.'
-            : 'Todas las conexiones visibles ya tienen lectura registrada.';
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF5F9FF),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFD4E4F7)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Icon(
-              Icons.format_list_bulleted_rounded,
-              color: Color(0xFF0F4C81),
-              size: 18,
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Lista de consumos',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF102A43),
-                  ),
-                ),
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    height: 1.2,
-                    color: Color(0xFF526074),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              '$visibleCount visibles',
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF0F4C81),
-              ),
-            ),
-          ),
-        ],
-      ),
+      onChanged: onChanged,
     );
   }
 }
@@ -735,7 +531,7 @@ class _ConsumoListItemState extends State<_ConsumoListItem> {
                       Expanded(
                         child: Text(
                           conexion.direccion.descripcionCorta,
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: Color(0xFF4B5563),
@@ -1042,94 +838,48 @@ class _StatusChip extends StatelessWidget {
   }
 }
 
-class _CompactSummaryCard extends StatelessWidget {
-  const _CompactSummaryCard({
-    required this.color,
-    required this.accentColor,
-    required this.title,
-    required this.value,
-    this.isActive = false,
-    this.onTap,
-  });
+class _ReadingProgress extends StatelessWidget {
+  const _ReadingProgress({required this.registered, required this.total});
 
-  final Color color;
-  final Color accentColor;
-  final String title;
-  final String value;
-  final bool isActive;
-  final VoidCallback? onTap;
+  final int registered;
+  final int total;
 
   @override
   Widget build(BuildContext context) {
-    final card = AnimatedContainer(
-      duration: const Duration(milliseconds: 180),
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
-      decoration: BoxDecoration(
-        color: isActive ? accentColor.withAlpha(36) : color,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isActive ? accentColor.withAlpha(120) : Colors.transparent,
-          width: 1.2,
-        ),
-        boxShadow: isActive
-            ? [
-                BoxShadow(
-                  color: accentColor.withAlpha(45),
-                  blurRadius: 14,
-                  offset: const Offset(0, 6),
-                ),
-              ]
-            : null,
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 28,
-            height: 28,
-            decoration: BoxDecoration(
-              color: isActive
-                  ? accentColor.withAlpha(52)
-                  : accentColor.withAlpha(28),
-              borderRadius: BorderRadius.circular(10),
-            ),
+    final progress = total > 0 ? (registered / total).clamp(0.0, 1.0) : 0.0;
+    final percent = progress == 1 ? 100 : (progress * 100).floor();
+    final color =
+        progress == 1 ? const Color(0xFF1F9D68) : const Color(0xFF0F4C81);
+
+    return Tooltip(
+      message: '$registered de $total lecturas registradas',
+      child: Semantics(
+        label: 'Avance de lecturas: $percent por ciento',
+        child: SizedBox(
+          width: 34,
+          height: 34,
+          child: Stack(
             alignment: Alignment.center,
-            child: Text(
-              value,
-              style: TextStyle(
-                color: accentColor,
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
+            children: [
+              SizedBox.expand(
+                child: CircularProgressIndicator(
+                  value: progress,
+                  strokeWidth: 3,
+                  backgroundColor: const Color(0xFFE4ECF5),
+                  color: color,
+                ),
               ),
-            ),
-          ),
-          const SizedBox(width: 7),
-          Expanded(
-            child: Text(
-              title,
-              style: TextStyle(
-                color: const Color(0xFF243447),
-                fontWeight: FontWeight.w700,
-                fontSize: 11,
-                height: 1.2,
-                decoration: isActive ? TextDecoration.underline : null,
-                decorationColor: accentColor.withAlpha(180),
+              Text(
+                '$percent%',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  color: color,
+                ),
               ),
-            ),
+            ],
           ),
-        ],
-      ),
-    );
-
-    if (onTap == null) {
-      return card;
-    }
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: card,
+        ),
       ),
     );
   }

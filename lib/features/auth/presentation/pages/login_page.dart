@@ -64,6 +64,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     final isWide = MediaQuery.of(context).size.width >= 980;
 
     return Scaffold(
+      appBar: AppBar(title: const Text('Acceso administrador')),
       body: Stack(
         children: [
           const LoginBackground(),

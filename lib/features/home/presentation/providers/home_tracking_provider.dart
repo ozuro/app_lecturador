@@ -44,23 +44,23 @@ final homeTrackingProvider = FutureProvider<HomeTrackingSummary>((ref) async {
     (index) => DateTime(now.year, now.month - index, 1),
   );
 
-  final months = await Future.wait(
-    monthDates.map((date) async {
-      final monthKey = '${date.year}-${date.month.toString().padLeft(2, '0')}';
-      final result = await repository.getConexiones(month: monthKey);
-      final pendingConnections = result.conexiones
-          .where((conexion) => !conexion.tieneLecturaRegistrada)
-          .toList();
+  final months = <MonthTrackingStatus>[];
+  // Each response contains all connections; load the three months in sequence.
+  for (final date in monthDates) {
+    final monthKey = '${date.year}-${date.month.toString().padLeft(2, '0')}';
+    final result = await repository.getConexiones(month: monthKey);
+    final pendingConnections = result.conexiones
+        .where((conexion) => !conexion.tieneLecturaRegistrada)
+        .toList();
 
-      return MonthTrackingStatus(
-        monthKey: monthKey,
-        monthLabel: _monthLabel(date),
-        pendingCount: pendingConnections.length,
-        totalCount: result.total,
-        pendingConnections: pendingConnections,
-      );
-    }),
-  );
+    months.add(MonthTrackingStatus(
+      monthKey: monthKey,
+      monthLabel: _monthLabel(date),
+      pendingCount: pendingConnections.length,
+      totalCount: result.total,
+      pendingConnections: pendingConnections,
+    ));
+  }
 
   return HomeTrackingSummary(months: months);
 });

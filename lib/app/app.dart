@@ -1,5 +1,5 @@
 import 'package:app_lecturador/app/theme/app_theme.dart';
-import 'package:app_lecturador/features/auth/presentation/pages/login_page.dart';
+import 'package:app_lecturador/features/consulta_recibo/presentation/pages/consulta_recibo_page.dart';
 import 'package:flutter/material.dart';
 
 class App extends StatelessWidget {
@@ -11,7 +11,7 @@ class App extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Lecturador JASS',
       theme: AppTheme.light,
-      home: const LoginPage(),
+      home: const ConsultaReciboPage(),
     );
   }
 }

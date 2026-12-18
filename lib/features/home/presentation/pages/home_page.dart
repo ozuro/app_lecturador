@@ -73,7 +73,10 @@ class HomeScreen extends ConsumerWidget {
                         subtitle: 'Mes actual',
                         icon: Icons.edit_note_rounded,
                         accentColor: const Color(0xFF1F9D68),
-                        value: consumoState.lecturasRegistradas.toString(),
+                        value:
+                            consumoState.isLoading || consumoState.error != null
+                                ? '—'
+                                : consumoState.lecturasRegistradas.toString(),
                         onTap: onOpenConsumos,
                       ),
                       HomeMetricCard(
@@ -81,7 +84,10 @@ class HomeScreen extends ConsumerWidget {
                         subtitle: 'Mes actual',
                         icon: Icons.pending_actions_rounded,
                         accentColor: const Color(0xFFC44536),
-                        value: consumoState.lecturasFaltantes.toString(),
+                        value:
+                            consumoState.isLoading || consumoState.error != null
+                                ? '—'
+                                : consumoState.lecturasFaltantes.toString(),
                         onTap: onOpenPendingConsumos == null
                             ? null
                             : () {
@@ -90,22 +96,26 @@ class HomeScreen extends ConsumerWidget {
                       ),
                       HomeMetricCard(
                         title: '3 meses',
-                        subtitle: trackingData == null
-                            ? 'Cargando'
-                            : trackingData.isUpToDate
-                                ? 'Sin pendientes'
-                                : 'Con faltantes',
+                        subtitle: tracking.hasError
+                            ? 'No disponible'
+                            : trackingData == null
+                                ? 'Cargando'
+                                : trackingData.isUpToDate
+                                    ? 'Sin pendientes'
+                                    : 'Con faltantes',
                         icon: trackingData?.isUpToDate == true
                             ? Icons.verified_outlined
                             : Icons.rule_folder_outlined,
                         accentColor: trackingData?.isUpToDate == true
                             ? const Color(0xFF1F9D68)
                             : const Color(0xFFE67E22),
-                        value: trackingData == null
-                            ? '...'
-                            : trackingData.isUpToDate
-                                ? 'OK'
-                                : trackingData.totalPending.toString(),
+                        value: tracking.hasError
+                            ? '—'
+                            : trackingData == null
+                                ? '...'
+                                : trackingData.isUpToDate
+                                    ? 'OK'
+                                    : trackingData.totalPending.toString(),
                         onTap: firstPendingMonth == null
                             ? onOpenConsumos
                             : () {
@@ -118,6 +128,7 @@ class HomeScreen extends ConsumerWidget {
                   HomeTrackingSection(
                     tracking: tracking,
                     onOpenPendingMonth: onOpenPendingConsumos,
+                    onRetry: () => ref.invalidate(homeTrackingProvider),
                   ),
                   const SizedBox(height: 18),
                   Wrap(

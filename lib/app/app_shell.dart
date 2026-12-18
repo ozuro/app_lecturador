@@ -1,13 +1,15 @@
 import 'package:app_lecturador/app/widgets/app_navigation_drawer.dart';
-import 'package:app_lecturador/features/auth/presentation/pages/login_page.dart';
+import 'package:app_lecturador/features/consulta_recibo/presentation/pages/consulta_recibo_page.dart';
 import 'package:app_lecturador/features/auth/presentation/providers/auth_providers.dart';
 import 'package:app_lecturador/features/consumos/presentation/pages/buscar_consumo_page.dart';
 import 'package:app_lecturador/features/consumos/presentation/pages/consumos_page.dart';
 import 'package:app_lecturador/features/consumos/presentation/providers/consumo_providers.dart';
 import 'package:app_lecturador/features/home/presentation/pages/home_page.dart';
 import 'package:app_lecturador/features/home/presentation/providers/home_provider.dart';
+import 'package:app_lecturador/features/home/presentation/providers/home_tracking_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:app_lecturador/features/mantenimientos/presentation/mantenimientos_view.dart';
 
 class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key});
@@ -18,10 +20,12 @@ class AppShell extends ConsumerStatefulWidget {
 
 class _AppShellState extends ConsumerState<AppShell> {
   int _currentIndex = 0;
+  final _mantenimientosKey = GlobalKey<MantenimientosViewState>();
 
   late final List<NavigationSection> _sections = const [
     NavigationSection(label: 'Inicio', icon: Icons.dashboard_rounded),
     NavigationSection(label: 'Consumos', icon: Icons.receipt_long_rounded),
+    NavigationSection(label: 'Mantenimientos', icon: Icons.build_rounded),
     NavigationSection(label: 'Buscar', icon: Icons.search_rounded),
   ];
 
@@ -66,8 +70,21 @@ class _AppShellState extends ConsumerState<AppShell> {
     _selectIndex(1);
   }
 
-  Future<void> _refreshCurrentSection() async {
+  Future<void> refreshCurrentSection() async {
+    if (_currentIndex == 2) {
+      await _mantenimientosKey.currentState?.refresh();
+      return;
+    }
     if (_currentIndex == 0) {
+      // Recover the current month's metrics as well as the historical summary.
+      final now = DateTime.now();
+      await ref.read(consumoNotifierProvider.notifier).loadConsumos(
+            year: now.year.toString(),
+            month: now.month.toString().padLeft(2, '0'),
+            direccionId: null,
+          );
+      if (!mounted) return;
+      ref.invalidate(homeTrackingProvider);
       await ref.read(reporteHomeProvider.notifier).loadReporte();
       return;
     }
@@ -89,7 +106,7 @@ class _AppShellState extends ConsumerState<AppShell> {
     }
 
     Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => const LoginPage()),
+      MaterialPageRoute(builder: (_) => const ConsultaReciboPage()),
       (_) => false,
     );
   }
@@ -101,6 +118,8 @@ class _AppShellState extends ConsumerState<AppShell> {
       case 1:
         return 'Registro, filtros y control del periodo actual';
       case 2:
+        return 'Cargos independientes pendientes de facturación';
+      case 3:
         return 'Busqueda puntual por DNI y revision historica';
       default:
         return '';
@@ -121,6 +140,7 @@ class _AppShellState extends ConsumerState<AppShell> {
         onOpenPendingConsumos: _openPendingConsumosForMonth,
       ),
       const ConsumosView(),
+      MantenimientosView(key: _mantenimientosKey),
       const BuscarConsumoScreen(),
     ];
 
@@ -162,7 +182,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: IconButton.filledTonal(
-              onPressed: _refreshCurrentSection,
+              onPressed: refreshCurrentSection,
               tooltip: 'Actualizar',
               icon: const Icon(Icons.refresh_rounded),
             ),

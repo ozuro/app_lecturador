@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 
 import 'package:app_lecturador/core/config/api_config.dart';
 import 'package:app_lecturador/features/consumos/domain/entities/busqueda_cliente.dart';
@@ -10,6 +11,10 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ConsumosRemoteDataSource {
+  ConsumosRemoteDataSource({http.Client? client}) : _client = client;
+
+  // Tests can simulate an incomplete response without accessing customer data.
+  final http.Client? _client;
   final String baseUrl = '${ApiConfig.baseUrl}/api/consumos';
 
   Future<LecturasResumenEntity> getConexiones({
@@ -26,18 +31,42 @@ class ConsumosRemoteDataSource {
 
     final uri = Uri.parse('$baseUrl/index').replace(queryParameters: query);
 
-    final response = await http.get(
-      uri,
-      headers: _headers(token),
-    );
+    for (var attempt = 0;; attempt++) {
+      final response = await (_client?.get ?? http.get)(
+        uri,
+        headers: _headers(token),
+      ).timeout(const Duration(seconds: 30));
 
-    if (response.statusCode != 200) {
-      throw Exception(
-          _extractError(response.body, 'Error al obtener lecturas'));
+      if (response.statusCode != 200) {
+        throw Exception(
+            _extractError(response.body, 'Error al obtener lecturas'));
+      }
+
+      // Do not attach the response body to parsing errors: it contains customer data.
+      final dynamic decoded;
+      try {
+        decoded = jsonDecode(response.body);
+      } on FormatException catch (error) {
+        if (kDebugMode) {
+          debugPrint('Consumos response: month=$month attempt=${attempt + 1} '
+              'status=${response.statusCode} bytes=${response.bodyBytes.length} '
+              'offset=${error.offset}');
+        }
+        // A GET is safe to repeat if an intermittent response is malformed.
+        if (attempt == 0) continue;
+        throw const FormatException(
+            'El servidor devolvió un JSON inválido al consultar conexiones.');
+      }
+      if (decoded is! Map<String, dynamic>) {
+        if (kDebugMode) {
+          debugPrint(
+              'Consumos response: month=$month root=${decoded.runtimeType} '
+              'bytes=${response.bodyBytes.length}');
+        }
+        throw const FormatException('La respuesta de conexiones no es válida.');
+      }
+      return LecturasResumenEntity.fromJson(decoded);
     }
-
-    final decoded = jsonDecode(response.body) as Map<String, dynamic>;
-    return LecturasResumenEntity.fromJson(decoded);
   }
 
   Future<BusquedaClienteEntity> buscarPorDni(String dni) async {

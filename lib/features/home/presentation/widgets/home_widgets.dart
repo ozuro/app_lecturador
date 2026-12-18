@@ -102,10 +102,12 @@ class HomeTrackingSection extends StatelessWidget {
     super.key,
     required this.tracking,
     required this.onOpenPendingMonth,
+    this.onRetry,
   });
 
   final AsyncValue<HomeTrackingSummary> tracking;
   final Future<void> Function(String month)? onOpenPendingMonth;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -137,13 +139,21 @@ class HomeTrackingSection extends StatelessWidget {
               subtitle: 'Revision rapida del estado mensual.',
             ),
             Text(
-              error.toString(),
+              error is FormatException
+                  ? 'El servidor devolvió datos inválidos. No se pudo cargar el seguimiento mensual.'
+                  : 'No se pudo cargar el seguimiento mensual. Comprueba la conexión y vuelve a intentar.',
               textAlign: TextAlign.center,
               style: const TextStyle(
                 color: Color(0xFFC44536),
                 height: 1.45,
               ),
             ),
+            if (onRetry != null)
+              TextButton.icon(
+                onPressed: onRetry,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Reintentar seguimiento'),
+              ),
           ],
         ),
         loading: () => const Padding(

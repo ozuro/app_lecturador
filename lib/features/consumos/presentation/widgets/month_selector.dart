@@ -5,8 +5,12 @@ class MonthSelector extends StatelessWidget {
     super.key,
     required this.selectedMonth,
     required this.onChanged,
+    this.trailing,
+    this.compact = false,
   });
 
+  final bool compact;
+  final Widget? trailing;
   final String selectedMonth;
   final void Function(String year, String month) onChanged;
 
@@ -16,29 +20,31 @@ class MonthSelector extends StatelessWidget {
     final month = selectedMonth.substring(5);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding:
+          EdgeInsets.symmetric(horizontal: compact ? 6 : 10, vertical: 8),
       decoration: BoxDecoration(
         color: const Color(0xFFF5F9FF),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: const Color(0xFFD6E6FF)),
       ),
       child: Wrap(
-        spacing: 8,
+        spacing: compact ? 2 : 8,
         runSpacing: 8,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          const Icon(
-            Icons.calendar_month_rounded,
-            color: Color(0xFF2F80ED),
-            size: 16,
-          ),
+          if (!compact)
+            const Icon(
+              Icons.calendar_month_rounded,
+              color: Color(0xFF2F80ED),
+              size: 16,
+            ),
           DropdownButtonHideUnderline(
             child: DropdownButton<String>(
               value: year,
-              style: const TextStyle(
-                fontSize: 14,
+              style: TextStyle(
+                fontSize: compact ? 12 : 14,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF243447),
+                color: const Color(0xFF243447),
               ),
               items: ['2024', '2025', '2026']
                   .map((item) =>
@@ -54,10 +60,10 @@ class MonthSelector extends StatelessWidget {
           DropdownButtonHideUnderline(
             child: DropdownButton<String>(
               value: month,
-              style: const TextStyle(
-                fontSize: 14,
+              style: TextStyle(
+                fontSize: compact ? 12 : 14,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF243447),
+                color: const Color(0xFF243447),
               ),
               items: List.generate(12, (index) {
                 final value = (index + 1).toString().padLeft(2, '0');
@@ -73,19 +79,22 @@ class MonthSelector extends StatelessWidget {
               },
             ),
           ),
-          Chip(
-            backgroundColor: const Color(0xFF2F80ED),
-            visualDensity: VisualDensity.compact,
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            label: Text(
-              '${_monthName(month)} $year',
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-                fontSize: 11,
+          if (trailing != null)
+            trailing!
+          else
+            Chip(
+              backgroundColor: const Color(0xFF2F80ED),
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              label: Text(
+                '${_monthName(month)} $year',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 11,
+                ),
               ),
             ),
-          ),
         ],
       ),
     );
