@@ -13,3 +13,5 @@ final consumoNotifierProvider =
 // para buscador
 final consumoSearchProvider = StateProvider<String>((ref) => '');
 final consumoOnlyPendingProvider = StateProvider<bool>((ref) => false);
+
+final consumoBarrioProvider = StateProvider<String?>((ref) => null);

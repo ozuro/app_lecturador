@@ -3,6 +3,8 @@ import 'direccion.dart';
 
 class Consumo {
   final int? id;
+  final bool medidorNuevo;
+  final String? motivoCambio;
   final int? conexionId;
   final String? mes;
   final int? consumoAnterior;
@@ -17,6 +19,8 @@ class Consumo {
 
   Consumo({
     this.id,
+    this.medidorNuevo = false,
+    this.motivoCambio,
     this.conexionId,
     this.mes,
     this.consumoAnterior,
@@ -50,6 +54,8 @@ class Consumo {
   factory Consumo.fromJson(Map<String, dynamic> json) {
     return Consumo(
       id: json['id'] as int?,
+      medidorNuevo: json['medidor_nuevo'] == true,
+      motivoCambio: json['motivo_cambio']?.toString(),
       conexionId: json['conexion_id'] as int?,
       mes: json['mes']?.toString(),
       consumoAnterior: json['consumo_anterior'] as int?,

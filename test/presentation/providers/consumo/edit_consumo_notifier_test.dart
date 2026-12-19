@@ -34,14 +34,15 @@ class _FakeEditRepository implements EditConsumoRepository {
 
   @override
   Future<void> editConsumo(
-    int? idConsumo,
-    int idconexion,
-    String fecha,
-    int consumoActual,
-    int consumoAnterior,
-    String? foto,
-    bool habilitarLecturaAnterior,
-  ) async {
+      int? idConsumo,
+      int idconexion,
+      String fecha,
+      int consumoActual,
+      int consumoAnterior,
+      String? foto,
+      bool habilitarLecturaAnterior,
+      {bool medidorNuevo = false,
+      String? motivoCambio}) async {
     if (error != null) throw error!;
   }
 }

@@ -6,5 +6,7 @@ abstract class EditConsumoRepository {
       int consumoActual,
       int consumoAnterior,
       String? foto,
-      bool habilitarLecturaAnterior);
+      bool habilitarLecturaAnterior,
+      {bool medidorNuevo = false,
+      String? motivoCambio});
 }

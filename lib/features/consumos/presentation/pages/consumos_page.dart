@@ -1,3 +1,4 @@
+import 'package:app_lecturador/features/mantenimientos/presentation/registro_mantenimiento_page.dart';
 import 'package:app_lecturador/features/consumos/domain/entities/conexion.dart';
 import 'package:app_lecturador/features/consumos/presentation/providers/consumo_providers.dart';
 import 'package:app_lecturador/features/consumos/presentation/providers/consumo_state.dart';
@@ -6,6 +7,7 @@ import 'package:app_lecturador/features/consumos/presentation/pages/registro_con
 import 'package:app_lecturador/features/consumos/presentation/pages/ubicacion_conexion_page.dart';
 import 'package:app_lecturador/features/consumos/presentation/widgets/month_selector.dart';
 import 'package:flutter/material.dart';
+import 'observacion_conexion_page.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class ConsumosPage extends ConsumerWidget {
@@ -55,12 +57,17 @@ class _ConsumosViewState extends ConsumerState<ConsumosView> {
     final state = ref.watch(consumoNotifierProvider);
     final search = ref.watch(consumoSearchProvider).toLowerCase();
     final onlyPending = ref.watch(consumoOnlyPendingProvider);
-    final filteredData = state.data.where((conexion) {
+    final barrio = ref.watch(consumoBarrioProvider);
+    final barrioData = state.data
+        .where((conexion) =>
+            barrio == null || conexion.direccion.claveBarrio == barrio)
+        .toList();
+    final filteredData = barrioData.where((conexion) {
       final cliente = conexion.cliente.nombreCompleto.toLowerCase();
       final direccion = conexion.direccion.nombre.toLowerCase();
       final matchesSearch =
           cliente.contains(search) || direccion.contains(search);
-      final matchesPending = !onlyPending || !conexion.tieneLecturaRegistrada;
+      final matchesPending = !onlyPending || conexion.lecturaPendiente;
       return matchesSearch && matchesPending;
     }).toList();
 
@@ -93,8 +100,13 @@ class _ConsumosViewState extends ConsumerState<ConsumosView> {
                         compact: true,
                         selectedMonth: state.month,
                         trailing: _ReadingProgress(
-                          registered: state.lecturasRegistradas,
-                          total: state.totalConexiones,
+                          registered: barrioData
+                              .where((c) => c.tieneLecturaRegistrada)
+                              .length,
+                          total: barrioData
+                              .where(
+                                  (c) => c.medidor || c.tieneLecturaRegistrada)
+                              .length,
                         ),
                         onChanged: (year, month) {
                           ref
@@ -111,8 +123,8 @@ class _ConsumosViewState extends ConsumerState<ConsumosView> {
                     Expanded(
                       flex: 2,
                       child: DropdownButtonFormField<String?>(
-                        key: ValueKey(state.direccionId),
-                        initialValue: state.direccionId,
+                        key: ValueKey(barrio),
+                        initialValue: barrio,
                         isDense: true,
                         isExpanded: true,
                         style: const TextStyle(
@@ -128,23 +140,26 @@ class _ConsumosViewState extends ConsumerState<ConsumosView> {
                             child: Text('Todos los barrios',
                                 overflow: TextOverflow.ellipsis),
                           ),
-                          ...state.direcciones.map(
-                            (direccion) => DropdownMenuItem<String?>(
-                              value: direccion.id?.toString(),
-                              child: Text(direccion.nombre,
-                                  overflow: TextOverflow.ellipsis),
-                            ),
-                          ),
+                          ...{
+                            for (final conexion in state.data)
+                              conexion.direccion.claveBarrio:
+                                  conexion.direccion.nombreBarrio,
+                            if (barrio != null)
+                              barrio: state.data
+                                      .where((c) =>
+                                          c.direccion.claveBarrio == barrio)
+                                      .map((c) => c.direccion.nombreBarrio)
+                                      .firstOrNull ??
+                                  barrio,
+                          }.entries.map((entry) => DropdownMenuItem<String?>(
+                                value: entry.key,
+                                child: Text(entry.value,
+                                    overflow: TextOverflow.ellipsis),
+                              )),
                         ],
                         onChanged: (value) {
-                          final parts = state.month.split('-');
-                          ref
-                              .read(consumoNotifierProvider.notifier)
-                              .loadConsumos(
-                                year: parts.first,
-                                month: parts.last,
-                                direccionId: value,
-                              );
+                          ref.read(consumoBarrioProvider.notifier).state =
+                              value;
                         },
                       ),
                     ),
@@ -185,6 +200,23 @@ class _ConsumosViewState extends ConsumerState<ConsumosView> {
                   ],
                 ),
                 const SizedBox(height: 10),
+                Wrap(spacing: 8, runSpacing: 4, children: [
+                  ChoiceChip(
+                    label: const Text('Mostrar todos'),
+                    selected: !onlyPending,
+                    onSelected: (_) => ref
+                        .read(consumoOnlyPendingProvider.notifier)
+                        .state = false,
+                  ),
+                  ChoiceChip(
+                    label: const Text('Mostrar los que faltan'),
+                    selected: onlyPending,
+                    onSelected: (_) => ref
+                        .read(consumoOnlyPendingProvider.notifier)
+                        .state = true,
+                  ),
+                ]),
+                const SizedBox(height: 8),
                 _SearchPanel(
                   onChanged: (value) {
                     ref.read(consumoSearchProvider.notifier).state = value;
@@ -193,6 +225,20 @@ class _ConsumosViewState extends ConsumerState<ConsumosView> {
               ],
             ),
           ),
+          if (state.isLoading && state.hasLoaded) ...[
+            const SizedBox(height: 8),
+            const LinearProgressIndicator(),
+          ],
+          if (state.error != null && state.hasLoaded)
+            ListTile(
+              leading: const Icon(Icons.info_outline),
+              title: const Text(
+                  'No se pudo actualizar. Mostrando los ultimos datos cargados.'),
+              trailing: IconButton(
+                  tooltip: 'Reintentar',
+                  icon: const Icon(Icons.refresh),
+                  onPressed: _reloadCurrentMonth),
+            ),
           const SizedBox(height: 10),
           Container(
             height: MediaQuery.of(context).size.height * 0.62,
@@ -213,6 +259,7 @@ class _ConsumosViewState extends ConsumerState<ConsumosView> {
               state: state,
               filteredData: filteredData,
               onRefresh: _reloadCurrentMonth,
+              onlyPending: onlyPending,
             ),
           ),
         ],
@@ -254,29 +301,39 @@ class _Content extends StatelessWidget {
     required this.state,
     required this.filteredData,
     required this.onRefresh,
+    required this.onlyPending,
   });
 
   final ConsumoState state;
   final List<Conexion> filteredData;
+  final bool onlyPending;
   final Future<void> Function() onRefresh;
 
   @override
   Widget build(BuildContext context) {
-    if (state.isLoading) {
+    if (state.isLoading && !state.hasLoaded) {
       return const Center(child: CircularProgressIndicator());
     }
 
-    if (state.error != null) {
+    if (state.error != null && !state.hasLoaded) {
       return Center(
-        child: Text(
-          state.error!,
-          style: const TextStyle(color: Colors.red),
-        ),
-      );
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Text('No se pudo actualizar la lista. Intenta nuevamente.',
+            textAlign: TextAlign.center),
+        TextButton.icon(
+            onPressed: onRefresh,
+            icon: const Icon(Icons.refresh),
+            label: const Text('Reintentar')),
+      ]));
     }
 
     if (filteredData.isEmpty) {
-      return const Center(child: Text('No se encontraron resultados'));
+      return Center(
+          child: Text(
+              onlyPending
+                  ? 'Completado: no hay lecturas pendientes con estos filtros.'
+                  : 'No se encontraron resultados',
+              textAlign: TextAlign.center));
     }
 
     return ListView.separated(
@@ -317,6 +374,7 @@ class _ConsumoListItemState extends State<_ConsumoListItem> {
   bool _expanded = false;
 
   Future<void> _openRegistro() async {
+    if (!widget.conexion.medidor) return;
     final saved = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
@@ -340,6 +398,7 @@ class _ConsumoListItemState extends State<_ConsumoListItem> {
   }
 
   Future<void> _openEdicion() async {
+    if (!widget.conexion.medidor) return;
     final lectura = widget.conexion.lectura;
     if (lectura?.id == null) {
       return;
@@ -367,6 +426,23 @@ class _ConsumoListItemState extends State<_ConsumoListItem> {
       );
     }
   }
+
+  bool _openingMantenimiento = false;
+
+  Widget _mantenimientoButton() => IconButton.outlined(
+        tooltip: 'Registrar mantenimiento',
+        icon: const Icon(Icons.build_outlined, size: 18),
+        onPressed: _openingMantenimiento
+            ? null
+            : () async {
+                setState(() => _openingMantenimiento = true);
+                try {
+                  await abrirRegistroMantenimiento(context, widget.conexion);
+                } finally {
+                  if (mounted) setState(() => _openingMantenimiento = false);
+                }
+              },
+      );
 
   Future<void> _openMapa() async {
     if (!widget.conexion.direccion.tieneCoordenadas) {
@@ -498,12 +574,18 @@ class _ConsumoListItemState extends State<_ConsumoListItem> {
                             ),
                           ),
                           const SizedBox(height: 4),
-                          _ReadingStatusBadge(
-                            isRegistered: conexion.tieneLecturaRegistrada,
-                            label: conexion.tieneLecturaRegistrada
-                                ? 'Lectura registrada'
-                                : 'Pendiente de registro',
-                          ),
+                          if (!conexion.medidor)
+                            const Text('Sin medidor: no requiere lectura',
+                                style: TextStyle(color: Color(0xFF526074)))
+                          else
+                            _ReadingStatusBadge(
+                              isRegistered: conexion.tieneLecturaRegistrada,
+                              label: conexion.tieneLecturaRegistrada
+                                  ? 'Lectura registrada'
+                                  : conexion.medidor
+                                      ? 'Pendiente de registro'
+                                      : 'Sin medidor: no requiere lectura',
+                            ),
                         ],
                       ),
                     ),
@@ -544,7 +626,24 @@ class _ConsumoListItemState extends State<_ConsumoListItem> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                if (!conexion.tieneLecturaRegistrada) ...[
+                if (!conexion.medidor) ...[
+                  if (conexion.observacion?.isNotEmpty == true)
+                    Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Text('Observacion: ${conexion.observacion}')),
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.edit_note),
+                    label: const Text("Anotar observacion"),
+                    onPressed: () async {
+                      final saved = await Navigator.push<bool>(
+                          context,
+                          MaterialPageRoute(
+                              builder: (_) =>
+                                  ObservacionConexionPage(conexion: conexion)));
+                      if (saved == true && mounted) await widget.onRefresh();
+                    },
+                  ),
+                ] else if (!conexion.tieneLecturaRegistrada) ...[
                   SizedBox(
                     width: double.infinity,
                     child: FilledButton.icon(
@@ -598,7 +697,9 @@ class _ConsumoListItemState extends State<_ConsumoListItem> {
                   ),
                   const SizedBox(height: 2),
                 ] else ...[
-                  Row(
+                  Wrap(
+                    spacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       OutlinedButton.icon(
                         onPressed: _openEdicion,
@@ -645,7 +746,7 @@ class _ConsumoListItemState extends State<_ConsumoListItem> {
                           ),
                         ),
                       ),
-                      const Spacer(),
+                      _mantenimientoButton(),
                       TextButton.icon(
                         onPressed: () {
                           setState(() {
@@ -674,6 +775,10 @@ class _ConsumoListItemState extends State<_ConsumoListItem> {
                     ],
                   ),
                 ],
+                if (!conexion.medidor || !conexion.tieneLecturaRegistrada)
+                  Align(
+                      alignment: Alignment.centerLeft,
+                      child: _mantenimientoButton()),
                 if (!conexion.tieneLecturaRegistrada)
                   Align(
                     alignment: Alignment.centerLeft,
@@ -731,6 +836,14 @@ class _ConsumoListItemState extends State<_ConsumoListItem> {
                           value: lectura?.mes ?? widget.currentMonth,
                           icon: Icons.calendar_today_outlined,
                         ),
+                        if (lectura?.motivoCambio?.isNotEmpty == true)
+                          _InfoPanel(
+                            label: lectura!.medidorNuevo
+                                ? 'Cambio de medidor'
+                                : 'Motivo de correccion',
+                            value: lectura.motivoCambio!,
+                            icon: Icons.edit_note_outlined,
+                          ),
                         _InfoPanel(
                           label: 'Documento',
                           value: conexion.cliente.documentoPrincipal,

@@ -5,6 +5,8 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class EditConsumoRemoteDataSource {
+  EditConsumoRemoteDataSource({http.Client? client}) : _client = client;
+  final http.Client? _client;
   final String url = "${ApiConfig.baseUrl}/api/consumos/update";
 
   Future<RegistroConsumo> editConsumo({
@@ -15,6 +17,8 @@ class EditConsumoRemoteDataSource {
     required int? consumoAnterior,
     String? foto,
     required bool habilitarLecturaAnterior,
+    bool medidorNuevo = false,
+    String? motivoCambio,
   }) async {
 // token
     final prefs = await SharedPreferences.getInstance();
@@ -29,12 +33,15 @@ class EditConsumoRemoteDataSource {
       "conexion_id": conexionId,
       "mes": mes,
       "consumo_actual": consumoActual,
-      "consumo_anterior": consumoAnterior,
+      if (habilitarLecturaAnterior || medidorNuevo)
+        "consumo_anterior": consumoAnterior,
+      "medidor_nuevo": medidorNuevo,
+      if (motivoCambio != null) "motivo_cambio": motivoCambio,
       "foto": foto,
       "habilitar_lectura_anterior": habilitarLecturaAnterior,
     };
 
-    final response = await http.put(
+    final response = await (_client?.put ?? http.put)(
       Uri.parse('$url/$idConsumo'),
       headers: {
         "Content-Type": "application/json",

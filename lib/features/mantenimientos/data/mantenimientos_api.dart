@@ -64,9 +64,10 @@ class MantenimientosApi {
     return decoded;
   }
 
-  Future<Map<String, dynamic>> list(int conexionId, int page) async =>
-      Map<String, dynamic>.from((await _request(
-          '?conexion_id=$conexionId&por_pagina=20&page=$page'))['data'] as Map);
+  Future<Map<String, dynamic>> list(int? conexionId, int page) async => Map<
+      String, dynamic>.from((await _request(
+          '?${conexionId == null ? '' : 'conexion_id=$conexionId&'}por_pagina=20&page=$page'))[
+      'data'] as Map);
 
   Future<Map<String, dynamic>> detail(int id) async =>
       Map<String, dynamic>.from((await _request('/$id'))['data'] as Map);

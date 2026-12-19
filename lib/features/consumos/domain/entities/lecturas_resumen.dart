@@ -25,19 +25,20 @@ class LecturasResumenEntity {
     final direccionesJson = json['direcciones'] as List? ?? const [];
     final dataJson = json['data'] as List? ?? const [];
 
+    final conexiones = dataJson
+        .whereType<Map<String, dynamic>>()
+        .map(Conexion.fromJson)
+        .toList();
     return LecturasResumenEntity(
       month: filters['month']?.toString() ?? '',
       total: (meta['total'] ?? 0) as int,
       conLectura: (meta['con_lectura'] ?? 0) as int,
-      sinLectura: (meta['sin_lectura'] ?? 0) as int,
+      sinLectura: conexiones.where((c) => c.lecturaPendiente).length,
       direcciones: direccionesJson
           .whereType<Map<String, dynamic>>()
           .map(Direccion.fromJson)
           .toList(),
-      conexiones: dataJson
-          .whereType<Map<String, dynamic>>()
-          .map(Conexion.fromJson)
-          .toList(),
+      conexiones: conexiones,
     );
   }
 }

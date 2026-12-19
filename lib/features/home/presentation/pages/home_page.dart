@@ -1,6 +1,6 @@
-import 'package:app_lecturador/features/consumos/presentation/providers/consumo_providers.dart';
+import 'package:app_lecturador/features/home/presentation/providers/barrios_provider.dart';
 import 'package:app_lecturador/features/home/presentation/providers/home_provider.dart';
-import 'package:app_lecturador/features/home/presentation/providers/home_tracking_provider.dart';
+import 'package:app_lecturador/features/home/presentation/widgets/barrios_section.dart';
 import 'package:app_lecturador/features/home/presentation/widgets/home_widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -10,8 +10,10 @@ class HomeScreen extends ConsumerWidget {
     super.key,
     this.onOpenConsumos,
     this.onOpenPendingConsumos,
+    this.onOpenBarrio,
   });
 
+  final ValueChanged<String>? onOpenBarrio;
   final VoidCallback? onOpenConsumos;
   final Future<void> Function(String month)? onOpenPendingConsumos;
 
@@ -20,19 +22,13 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final reporteHome = ref.watch(reporteHomeProvider);
-    final consumoState = ref.watch(consumoNotifierProvider);
-    final tracking = ref.watch(homeTrackingProvider);
+    final barrios = ref.watch(barriosProvider);
+    final resumen = barrios.valueOrNull;
+    final registradas = resumen?.fold<int>(0, (sum, b) => sum + b.registradas);
+    final faltantes = resumen?.fold<int>(0, (sum, b) => sum + b.faltantes);
+    final now = DateTime.now();
+    final month = '${now.year}-${now.month.toString().padLeft(2, '0')}';
     final hasError = reporteHome.error != null;
-    final trackingData = tracking.valueOrNull;
-    String? firstPendingMonth;
-    if (trackingData != null) {
-      for (final month in trackingData.months) {
-        if (month.pendingCount > 0) {
-          firstPendingMonth = month.monthKey;
-          break;
-        }
-      }
-    }
     final theme = Theme.of(context);
 
     return Container(
@@ -73,10 +69,9 @@ class HomeScreen extends ConsumerWidget {
                         subtitle: 'Mes actual',
                         icon: Icons.edit_note_rounded,
                         accentColor: const Color(0xFF1F9D68),
-                        value:
-                            consumoState.isLoading || consumoState.error != null
-                                ? '—'
-                                : consumoState.lecturasRegistradas.toString(),
+                        value: barrios.hasError
+                            ? '-'
+                            : registradas?.toString() ?? '...',
                         onTap: onOpenConsumos,
                       ),
                       HomeMetricCard(
@@ -84,88 +79,19 @@ class HomeScreen extends ConsumerWidget {
                         subtitle: 'Mes actual',
                         icon: Icons.pending_actions_rounded,
                         accentColor: const Color(0xFFC44536),
-                        value:
-                            consumoState.isLoading || consumoState.error != null
-                                ? '—'
-                                : consumoState.lecturasFaltantes.toString(),
+                        value: barrios.hasError
+                            ? '-'
+                            : faltantes?.toString() ?? '...',
                         onTap: onOpenPendingConsumos == null
                             ? null
                             : () {
-                                onOpenPendingConsumos!(consumoState.month);
-                              },
-                      ),
-                      HomeMetricCard(
-                        title: '3 meses',
-                        subtitle: tracking.hasError
-                            ? 'No disponible'
-                            : trackingData == null
-                                ? 'Cargando'
-                                : trackingData.isUpToDate
-                                    ? 'Sin pendientes'
-                                    : 'Con faltantes',
-                        icon: trackingData?.isUpToDate == true
-                            ? Icons.verified_outlined
-                            : Icons.rule_folder_outlined,
-                        accentColor: trackingData?.isUpToDate == true
-                            ? const Color(0xFF1F9D68)
-                            : const Color(0xFFE67E22),
-                        value: tracking.hasError
-                            ? '—'
-                            : trackingData == null
-                                ? '...'
-                                : trackingData.isUpToDate
-                                    ? 'OK'
-                                    : trackingData.totalPending.toString(),
-                        onTap: firstPendingMonth == null
-                            ? onOpenConsumos
-                            : () {
-                                onOpenPendingConsumos?.call(firstPendingMonth!);
+                                onOpenPendingConsumos!(month);
                               },
                       ),
                     ],
                   ),
                   const SizedBox(height: 14),
-                  HomeTrackingSection(
-                    tracking: tracking,
-                    onOpenPendingMonth: onOpenPendingConsumos,
-                    onRetry: () => ref.invalidate(homeTrackingProvider),
-                  ),
-                  const SizedBox(height: 18),
-                  Wrap(
-                    spacing: 14,
-                    runSpacing: 14,
-                    alignment: WrapAlignment.center,
-                    children: [
-                      const HomeActionCard(
-                        title: 'Como usarlo',
-                        description:
-                            'Si un mes aparece con faltantes, entra desde esa tarjeta y el sistema te llevara a la lista de clientes pendientes.',
-                        icon: Icons.timeline_rounded,
-                        accentColor: Color(0xFF0E5A74),
-                      ),
-                      const HomeActionCard(
-                        title: 'Busqueda por cliente',
-                        description:
-                            'Usa el modulo de busqueda para revisar conexiones e historial por DNI sin recorrer toda la lista.',
-                        icon: Icons.manage_search_rounded,
-                        accentColor: Color(0xFFE67E22),
-                      ),
-                      HomeActionCard(
-                        title: hasError
-                            ? 'Atencion requerida'
-                            : 'Estado del sistema',
-                        description: hasError
-                            ? 'Se detecto un problema en la carga del dashboard. Revisa token o respuesta del endpoint.'
-                            : 'La vista principal ya esta orientada a seguimiento mensual y derivacion directa a pendientes.',
-                        icon: hasError
-                            ? Icons.warning_amber_rounded
-                            : Icons.verified_outlined,
-                        accentColor: hasError
-                            ? const Color(0xFFC44536)
-                            : const Color(0xFF1F9D68),
-                      ),
-                    ],
-                  ),
+                  BarriosSection(onOpenBarrio: onOpenBarrio),
                   if (hasError) ...[
                     const SizedBox(height: 18),
                     Container(

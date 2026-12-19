@@ -9,19 +9,15 @@ class RegistroconsumoNotifier extends StateNotifier<RegistroconsumoState> {
   RegistroconsumoNotifier(this.repository)
       : super(RegistroconsumoState.initial());
 
-  Future<void> registroConsumo(
-    int idConexion,
-    String mes,
-    int consumoActual,
-    int consumoAnterior,
-    String? foto,
-    bool habilitarLecturaAnterior,
-  ) async {
+  Future<void> registroConsumo(int idConexion, String mes, int consumoActual,
+      int consumoAnterior, String? foto, bool habilitarLecturaAnterior,
+      {bool medidorNuevo = false, String? motivoCambio}) async {
     state = state.copyWith(status: RegistroStatus.loading);
 
     try {
       await repository.registroConsumo(idConexion, mes, consumoActual,
-          consumoAnterior, foto, habilitarLecturaAnterior);
+          consumoAnterior, foto, habilitarLecturaAnterior,
+          medidorNuevo: medidorNuevo, motivoCambio: motivoCambio);
       state = state.copyWith(status: RegistroStatus.registrado);
     } catch (e) {
       state = state.copyWith(

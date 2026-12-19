@@ -4,6 +4,7 @@ import 'package:app_lecturador/features/consumos/domain/entities/direccion.dart'
 
 class ConsumoState {
   final bool isLoading;
+  final bool hasLoaded;
   final List<Conexion> data;
   final List<Direccion> direcciones;
   final String? error;
@@ -18,6 +19,7 @@ class ConsumoState {
 
   const ConsumoState({
     required this.isLoading,
+    this.hasLoaded = false,
     required this.data,
     required this.direcciones,
     this.error,
@@ -32,12 +34,13 @@ class ConsumoState {
   });
 
   factory ConsumoState.initial() {
-    return const ConsumoState(
+    final now = DateTime.now();
+    return ConsumoState(
       isLoading: false,
       data: [],
       direcciones: [],
       error: null,
-      month: '2026-03',
+      month: '${now.year}-${now.month.toString().padLeft(2, '0')}',
       totalConexiones: 0,
       lecturasRegistradas: 0,
       lecturasFaltantes: 0,
@@ -50,6 +53,7 @@ class ConsumoState {
 
   ConsumoState copyWith({
     bool? isLoading,
+    bool? hasLoaded,
     List<Conexion>? data,
     List<Direccion>? direcciones,
     String? error,
@@ -67,6 +71,7 @@ class ConsumoState {
   }) {
     return ConsumoState(
       isLoading: isLoading ?? this.isLoading,
+      hasLoaded: hasLoaded ?? this.hasLoaded,
       data: data ?? this.data,
       direcciones: direcciones ?? this.direcciones,
       error: error,

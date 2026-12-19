@@ -1,9 +1,27 @@
+import 'package:app_lecturador/features/consumos/domain/entities/lecturas_resumen.dart';
 import 'package:app_lecturador/features/consumos/domain/repositories/consumo_repository.dart';
 import 'package:app_lecturador/features/consumos/presentation/providers/consumo_state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class ConsumoNotifier extends StateNotifier<ConsumoState> {
   final ConsumosRepository repository;
+  int _loadVersion = 0;
+
+  void applyResumen(LecturasResumenEntity result) {
+    _loadVersion++;
+    state = state.copyWith(
+      isLoading: false,
+      hasLoaded: true,
+      error: null,
+      clearDireccionId: true,
+      data: result.conexiones,
+      direcciones: result.direcciones,
+      totalConexiones: result.total,
+      lecturasRegistradas: result.conLectura,
+      lecturasFaltantes: result.sinLectura,
+      month: result.month,
+    );
+  }
 
   ConsumoNotifier(this.repository) : super(ConsumoState.initial());
 
@@ -12,13 +30,23 @@ class ConsumoNotifier extends StateNotifier<ConsumoState> {
     required String month,
     String? direccionId,
   }) async {
+    final version = ++_loadVersion;
     final formattedMonth = '$year-${month.padLeft(2, '0')}';
+    final sameDataset = state.hasLoaded &&
+        state.month == formattedMonth &&
+        state.direccionId == direccionId;
 
     state = state.copyWith(
       isLoading: true,
+      hasLoaded: sameDataset,
+      data: sameDataset ? state.data : [],
+      totalConexiones: sameDataset ? state.totalConexiones : 0,
+      lecturasRegistradas: sameDataset ? state.lecturasRegistradas : 0,
+      lecturasFaltantes: sameDataset ? state.lecturasFaltantes : 0,
       error: null,
       month: formattedMonth,
       direccionId: direccionId,
+      clearDireccionId: direccionId == null,
     );
 
     try {
@@ -27,8 +55,10 @@ class ConsumoNotifier extends StateNotifier<ConsumoState> {
         direccionId: direccionId,
       );
 
+      if (!mounted || version != _loadVersion) return;
       state = state.copyWith(
         isLoading: false,
+        hasLoaded: true,
         data: result.conexiones,
         direcciones: result.direcciones,
         totalConexiones: result.total,
@@ -37,6 +67,7 @@ class ConsumoNotifier extends StateNotifier<ConsumoState> {
         month: result.month.isNotEmpty ? result.month : formattedMonth,
       );
     } catch (e) {
+      if (!mounted || version != _loadVersion) return;
       state = state.copyWith(
         isLoading: false,
         error: e.toString(),

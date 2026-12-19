@@ -18,6 +18,29 @@ void main() {
         'monto': '15.50',
       };
 
+  test('historial general no envia filtro de conexion', () async {
+    final api = MantenimientosApi(client: MockClient((request) async {
+      expect(request.url.queryParameters, {'por_pagina': '20', 'page': '2'});
+      return http.Response(
+          jsonEncode({
+            'success': true,
+            'data': {
+              'data': [
+                {'id': 5, 'conexion_id': 123},
+                {'id': 6, 'conexion_id': 456}
+              ],
+              'current_page': 2,
+              'last_page': 3,
+              'total': 42,
+            }
+          }),
+          200);
+    }));
+    final result = await api.list(null, 2);
+    expect(result['data'], hasLength(2));
+    expect(result['total'], 42);
+    api.dispose();
+  });
   test('UUID v4 válido y diferente por registro', () {
     final first = MantenimientosApi.newUuid();
     expect(

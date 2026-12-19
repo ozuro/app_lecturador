@@ -8,6 +8,10 @@ class Conexion {
   final String? tipoServicio;
   final String? estado;
   final bool medidor;
+  final bool permiteLecturaInicial;
+  final String? observacion;
+
+  bool get lecturaPendiente => medidor && !tieneLecturaRegistrada;
   final Cliente cliente;
   final Direccion direccion;
   final Consumo? lectura;
@@ -21,6 +25,8 @@ class Conexion {
     this.tipoServicio,
     this.estado,
     required this.medidor,
+    this.permiteLecturaInicial = false,
+    this.observacion,
     required this.cliente,
     required this.direccion,
     this.lectura,
@@ -80,7 +86,11 @@ class Conexion {
       codigo: json['codigo']?.toString(),
       tipoServicio: json['tipo_servicio']?.toString(),
       estado: json['estado']?.toString(),
-      medidor: json['medidor'] == true || json['medidor'] == 1,
+      medidor: json['medidor'] == true ||
+          json['medidor'] == 1 ||
+          json['medidor'] == '1',
+      observacion: json['observacion']?.toString(),
+      permiteLecturaInicial: json['permite_lectura_inicial'] == true,
       cliente: Cliente.fromJson(json['cliente'] as Map<String, dynamic>),
       direccion: Direccion.fromJson(direccionJson),
       lectura: lectura,

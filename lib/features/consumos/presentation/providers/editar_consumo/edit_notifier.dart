@@ -9,19 +9,21 @@ class EditConsumoNotifier extends StateNotifier<EditconsumoState> {
   EditConsumoNotifier(this.repository) : super(EditconsumoState.initial());
 
   Future<void> editConsumo(
-    int? idConsumo,
-    int idConexion,
-    String mes,
-    int consumoActual,
-    int consumoAnterior,
-    String? foto,
-    bool habilitarLecturaAnterior,
-  ) async {
+      int? idConsumo,
+      int idConexion,
+      String mes,
+      int consumoActual,
+      int consumoAnterior,
+      String? foto,
+      bool habilitarLecturaAnterior,
+      {bool medidorNuevo = false,
+      String? motivoCambio}) async {
     state = state.copyWith(status: EditStatus.loading);
 
     try {
       await repository.editConsumo(idConsumo, idConexion, mes, consumoActual,
-          consumoAnterior, foto, habilitarLecturaAnterior);
+          consumoAnterior, foto, habilitarLecturaAnterior,
+          medidorNuevo: medidorNuevo, motivoCambio: motivoCambio);
       state = state.copyWith(status: EditStatus.actualizado);
     } catch (e) {
       state = state.copyWith(

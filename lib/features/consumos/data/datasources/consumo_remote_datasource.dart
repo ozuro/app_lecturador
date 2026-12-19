@@ -32,10 +32,16 @@ class ConsumosRemoteDataSource {
     final uri = Uri.parse('$baseUrl/index').replace(queryParameters: query);
 
     for (var attempt = 0;; attempt++) {
+      final elapsed = Stopwatch()..start();
       final response = await (_client?.get ?? http.get)(
         uri,
         headers: _headers(token),
       ).timeout(const Duration(seconds: 30));
+
+      if (kDebugMode) {
+        debugPrint('Consumos GET: month=$month status=${response.statusCode} '
+            'elapsed_ms=${elapsed.elapsedMilliseconds} bytes=${response.bodyBytes.length}');
+      }
 
       if (response.statusCode != 200) {
         throw Exception(
@@ -71,11 +77,11 @@ class ConsumosRemoteDataSource {
 
   Future<BusquedaClienteEntity> buscarPorDni(String dni) async {
     final token = await _token();
-    final response = await http.post(
+    final response = await (_client?.post ?? http.post)(
       Uri.parse('$baseUrl/buscar'),
       headers: _headers(token),
       body: jsonEncode({'dni': dni}),
-    );
+    ).timeout(const Duration(seconds: 30));
 
     if (response.statusCode != 200) {
       throw Exception(
@@ -99,6 +105,7 @@ class ConsumosRemoteDataSource {
               'tipo_servicio': json['tipo_servicio'],
               'estado': json['estado'],
               'medidor': json['medidor'],
+              'observacion': json['observacion'],
               'ubicacion': json['ubicacion'],
               'cliente': clienteJson,
               'direccion': json['direccion'] ?? <String, dynamic>{},
@@ -117,6 +124,7 @@ class ConsumosRemoteDataSource {
           tipoServicio: conexion.tipoServicio,
           estado: conexion.estado,
           medidor: conexion.medidor,
+          observacion: conexion.observacion,
           cliente: conexion.cliente,
           direccion: conexion.direccion,
           lectura: lecturas.isNotEmpty ? lecturas.first : null,
@@ -139,10 +147,10 @@ class ConsumosRemoteDataSource {
       queryParameters: {'conexion_id': '$conexionId'},
     );
 
-    final response = await http.get(
+    final response = await (_client?.get ?? http.get)(
       uri,
       headers: _headers(token),
-    );
+    ).timeout(const Duration(seconds: 30));
 
     if (response.statusCode != 200) {
       throw Exception(

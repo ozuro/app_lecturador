@@ -1,3 +1,6 @@
+import 'package:app_lecturador/features/consumos/domain/entities/busqueda_cliente.dart';
+import 'package:app_lecturador/features/consumos/domain/entities/conexion.dart';
+import 'consulta_conexion_page.dart';
 import 'package:app_lecturador/features/consumos/presentation/providers/consumo_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +15,64 @@ class BuscarConsumoScreen extends ConsumerStatefulWidget {
 
 class _BuscarConsumoScreenState extends ConsumerState<BuscarConsumoScreen> {
   final _dniController = TextEditingController();
+
+  bool _opening = false;
+
+  Future<void> _buscar() async {
+    if (!RegExp(r'^\d{8}$').hasMatch(_dniController.text.trim())) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('El DNI debe tener 8 digitos.')));
+      return;
+    }
+    await ref
+        .read(consumoNotifierProvider.notifier)
+        .buscarPorDni(_dniController.text.trim());
+    if (!mounted) return;
+    final result = ref.read(consumoNotifierProvider).searchResult;
+    if (result != null) await _abrir(result);
+  }
+
+  Future<void> _abrir(BusquedaClienteEntity result) async {
+    if (_opening || result.conexiones.isEmpty) return;
+    setState(() => _opening = true);
+    try {
+      final Conexion? conexion;
+      if (result.conexiones.length == 1) {
+        conexion = result.conexiones.single;
+      } else {
+        conexion = await showDialog<Conexion>(
+            context: context,
+            builder: (context) => AlertDialog(
+                  title: const Text('Selecciona una conexion'),
+                  content: SizedBox(
+                      width: 420,
+                      child: ListView(
+                          shrinkWrap: true,
+                          children: result.conexiones
+                              .map((c) => ListTile(
+                                    leading:
+                                        const Icon(Icons.water_drop_outlined),
+                                    title: Text('Conexion ${c.codigo ?? c.id}'),
+                                    subtitle:
+                                        Text(c.direccion.descripcionCorta),
+                                    trailing: const Icon(Icons.chevron_right),
+                                    onTap: () => Navigator.pop(context, c),
+                                  ))
+                              .toList())),
+                  actions: [
+                    TextButton(
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text('Cancelar'))
+                  ],
+                ));
+      }
+      if (!mounted || conexion == null) return;
+      await Navigator.of(context).push(MaterialPageRoute(
+          builder: (_) => ConsultaConexionPage(conexion: conexion!)));
+    } finally {
+      if (mounted) setState(() => _opening = false);
+    }
+  }
 
   @override
   void dispose() {
@@ -75,7 +136,7 @@ class _BuscarConsumoScreenState extends ConsumerState<BuscarConsumoScreen> {
                           ),
                           SizedBox(height: 6),
                           Text(
-                            'Ingresa el DNI para revisar conexiones y el historial de lecturas disponible en la API.',
+                            'Ingresa el DNI para revisar conexiones y sus consumos y mantenimientos.',
                             style: TextStyle(
                               height: 1.45,
                               color: Color(0xFF526074),
@@ -111,22 +172,7 @@ class _BuscarConsumoScreenState extends ConsumerState<BuscarConsumoScreen> {
                   runSpacing: 10,
                   children: [
                     FilledButton.icon(
-                      onPressed: state.isSearching
-                          ? null
-                          : () {
-                              if (_dniController.text.trim().length != 8) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content:
-                                        Text('El DNI debe tener 8 digitos.'),
-                                  ),
-                                );
-                                return;
-                              }
-                              ref
-                                  .read(consumoNotifierProvider.notifier)
-                                  .buscarPorDni(_dniController.text.trim());
-                            },
+                      onPressed: state.isSearching || _opening ? null : _buscar,
                       icon: const Icon(Icons.search_rounded),
                       label: const Text('Buscar cliente'),
                     ),
@@ -160,110 +206,14 @@ class _BuscarConsumoScreenState extends ConsumerState<BuscarConsumoScreen> {
               dni: result.cliente.dni ?? '-',
               totalConnections: result.conexiones.length,
             ),
-            const SizedBox(height: 16),
-            ...result.conexiones.map(
-              (conexion) => Container(
-                margin: const EdgeInsets.only(bottom: 12),
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: const Color(0xFFE2EAF4)),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withAlpha(8),
-                      blurRadius: 16,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Conexion ${conexion.codigo ?? conexion.id}',
-                                style: const TextStyle(
-                                  fontSize: 17,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                conexion.direccion.descripcionCorta,
-                                style: const TextStyle(
-                                  color: Color(0xFF526074),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Chip(label: Text(conexion.estadoLecturaLabel)),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    if (conexion.consumos.isEmpty)
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFD),
-                          borderRadius: BorderRadius.circular(18),
-                        ),
-                        child: const Text(
-                          'No hay lecturas registradas para esta conexion.',
-                          style: TextStyle(
-                            color: Color(0xFF526074),
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      )
-                    else
-                      ...conexion.consumos.map(
-                        (consumo) => Container(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF8FAFD),
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(color: const Color(0xFFE2EAF4)),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Periodo ${consumo.mes ?? '-'}',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      'Consumo: ${consumo.consumoActual ?? 0} | Recibo: ${consumo.estadoReciboLabel}',
-                                      style: const TextStyle(
-                                        color: Color(0xFF526074),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Chip(label: Text(consumo.estadoLecturaLabel)),
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
+            const SizedBox(height: 12),
+            if (result.conexiones.isEmpty)
+              const Text('El cliente no tiene conexiones disponibles.')
+            else
+              FilledButton.icon(
+                  onPressed: _opening ? null : () => _abrir(result),
+                  icon: const Icon(Icons.visibility_outlined),
+                  label: const Text('Ver historial de conexion')),
           ],
         ],
       ),

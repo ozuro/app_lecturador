@@ -17,6 +17,14 @@ class Direccion {
     this.longitud,
   });
 
+  String get nombreBarrio => barrio?.trim().isNotEmpty == true
+      ? barrio!.trim()
+      : nombre.trim().isNotEmpty
+          ? nombre.trim()
+          : 'Sin barrio';
+
+  String get claveBarrio => nombreBarrio.toLowerCase();
+
   String get descripcionCorta {
     final nombreCalle = calle?.trim();
     final nombreBarrio = (barrio ?? nombre).trim();

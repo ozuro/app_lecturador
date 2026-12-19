@@ -1,3 +1,4 @@
+import 'package:app_lecturador/features/consumos/presentation/widgets/lectura_anterior_fields.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -34,7 +35,7 @@ class _EditConsumoPageState extends ConsumerState<EditConsumoPage> {
   final _mesController = TextEditingController();
   final _consumoActualController = TextEditingController();
 
-  bool _habilitarLecturaAnterior = false;
+  final _anteriorKey = GlobalKey<LecturaAnteriorFieldsState>();
   String? _fotoBase64;
   XFile? _selectedImage;
   bool _isShowingSuccessDialog = false;
@@ -46,8 +47,6 @@ class _EditConsumoPageState extends ConsumerState<EditConsumoPage> {
     _mesController.text = widget.initialMonth;
     _consumoActualController.text =
         '${widget.conexion.lectura?.consumoActual ?? 0}';
-    _habilitarLecturaAnterior =
-        (widget.conexion.lectura?.consumoAnterior ?? 0) > 0;
     _editSubscription = ref.listenManual<EditconsumoState>(
       editConsumoNotifierProvider,
       (previous, next) {
@@ -83,7 +82,13 @@ class _EditConsumoPageState extends ConsumerState<EditConsumoPage> {
   Widget build(BuildContext context) {
     final state = ref.watch(editConsumoNotifierProvider);
     final notifier = ref.read(editConsumoNotifierProvider.notifier);
-    final theme = Theme.of(context);
+    if (!widget.conexion.medidor) {
+      return Scaffold(
+          appBar: AppBar(title: const Text('Sin medidor')),
+          body: const Center(
+              child: Text(
+                  'Esta conexion no requiere lectura. Usa la opcion de observaciones.')));
+    }
     final conexion = widget.conexion;
 
     return Scaffold(
@@ -121,26 +126,15 @@ class _EditConsumoPageState extends ConsumerState<EditConsumoPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'Actualizar lectura',
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        'Edita la lectura registrada, corrige el valor del medidor y reemplaza la foto si hace falta.',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: Colors.black54,
-                          height: 1.4,
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      _buildMesField(),
+                      Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(child: _buildMesField()),
+                            const SizedBox(width: 8),
+                            _buildLecturaAnteriorSwitch(conexion),
+                          ]),
                       const SizedBox(height: 16),
                       _buildConsumoActualField(conexion),
-                      const SizedBox(height: 16),
-                      _buildLecturaAnteriorSwitch(conexion),
                       const SizedBox(height: 16),
                       _buildPhotoSection(),
                       const SizedBox(height: 24),
@@ -159,6 +153,7 @@ class _EditConsumoPageState extends ConsumerState<EditConsumoPage> {
   Widget _buildMesField() {
     return TextFormField(
       controller: _mesController,
+      readOnly: true,
       decoration: InputDecoration(
         labelText: 'Periodo',
         hintText: 'YYYY-MM',
@@ -214,30 +209,12 @@ class _EditConsumoPageState extends ConsumerState<EditConsumoPage> {
     );
   }
 
-  Widget _buildLecturaAnteriorSwitch(Conexion conexion) {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFFF8FAFD),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: SwitchListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        title: const Text(
-          'Usar lectura anterior manual',
-          style: TextStyle(fontWeight: FontWeight.w700),
-        ),
-        subtitle: Text(
-          'Referencia actual: ${conexion.consumoAnteriorSugerido}. Activalo si quieres conservar otra lectura anterior.',
-        ),
-        value: _habilitarLecturaAnterior,
-        onChanged: (value) {
-          setState(() {
-            _habilitarLecturaAnterior = value;
-          });
-        },
-      ),
-    );
-  }
+  Widget _buildLecturaAnteriorSwitch(Conexion conexion) =>
+      LecturaAnteriorFields(
+        key: _anteriorKey,
+        conexion: conexion,
+        editing: true,
+      );
 
   Widget _buildPhotoSection() {
     return Container(
@@ -333,12 +310,15 @@ class _EditConsumoPageState extends ConsumerState<EditConsumoPage> {
       child: FilledButton.icon(
         onPressed: state.status == EditStatus.loading
             ? null
-            : () {
+            : () async {
                 if (!_formKey.currentState!.validate()) return;
+                if (!await _anteriorKey.currentState!.validar()) return;
+                if (!mounted) return;
 
                 final consumoActual =
                     int.tryParse(_consumoActualController.text.trim()) ?? 0;
-                final lecturaAnterior = widget.conexion.consumoAnteriorSugerido;
+                final lecturaAnterior =
+                    _anteriorKey.currentState!.lecturaAnterior;
 
                 notifier.editConsumo(
                   widget.consumoId,
@@ -347,7 +327,9 @@ class _EditConsumoPageState extends ConsumerState<EditConsumoPage> {
                   consumoActual,
                   lecturaAnterior,
                   _fotoBase64,
-                  _habilitarLecturaAnterior,
+                  _anteriorKey.currentState!.manual,
+                  medidorNuevo: _anteriorKey.currentState!.medidorNuevo,
+                  motivoCambio: _anteriorKey.currentState!.motivo,
                 );
               },
         icon: state.status == EditStatus.loading
@@ -366,7 +348,7 @@ class _EditConsumoPageState extends ConsumerState<EditConsumoPage> {
               : 'Guardar cambios',
         ),
         style: FilledButton.styleFrom(
-          backgroundColor: const Color(0xFFE67E22),
+          backgroundColor: const Color(0xFF0F4C81),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
           ),
@@ -413,12 +395,12 @@ class _EditConsumoPageState extends ConsumerState<EditConsumoPage> {
                   width: 72,
                   height: 72,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFFF0E2),
+                    color: const Color(0xFFEFF5F9),
                     borderRadius: BorderRadius.circular(24),
                   ),
                   child: const Icon(
                     Icons.task_alt_rounded,
-                    color: Color(0xFFE67E22),
+                    color: Color(0xFF0F4C81),
                     size: 42,
                   ),
                 ),
@@ -584,11 +566,7 @@ class _EditHeaderCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFE67E22), Color(0xFFF2994A)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: const Color(0xFFEFF5F9),
         borderRadius: BorderRadius.circular(28),
       ),
       child: Column(
@@ -597,13 +575,13 @@ class _EditHeaderCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: Colors.white.withAlpha(40),
+              color: const Color(0xFFDDEAF2),
               borderRadius: BorderRadius.circular(999),
             ),
             child: Text(
               periodLabel,
               style: const TextStyle(
-                color: Colors.white,
+                color: Color(0xFF17324D),
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -612,7 +590,7 @@ class _EditHeaderCard extends StatelessWidget {
           Text(
             conexion.cliente.nombreCompleto,
             style: const TextStyle(
-              color: Colors.white,
+              color: Color(0xFF17324D),
               fontSize: 22,
               fontWeight: FontWeight.w800,
             ),
@@ -621,7 +599,7 @@ class _EditHeaderCard extends StatelessWidget {
           Text(
             '${conexion.cliente.tipoPersonaLabel} · ${conexion.cliente.documentoLabel}: ${conexion.cliente.documentoPrincipal}',
             style: const TextStyle(
-              color: Colors.white70,
+              color: Color(0xFF526074),
               height: 1.4,
             ),
           ),
@@ -629,7 +607,7 @@ class _EditHeaderCard extends StatelessWidget {
           Text(
             conexion.direccion.descripcionCorta,
             style: const TextStyle(
-              color: Colors.white70,
+              color: Color(0xFF526074),
               height: 1.4,
             ),
           ),
@@ -672,18 +650,18 @@ class _EditHeaderBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.white.withAlpha(28),
+        color: const Color(0xFFDDEAF2),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, color: Colors.white, size: 18),
+          Icon(icon, color: const Color(0xFF17324D), size: 18),
           const SizedBox(width: 8),
           Text(
             label,
             style: const TextStyle(
-              color: Colors.white,
+              color: Color(0xFF17324D),
               fontWeight: FontWeight.w600,
             ),
           ),

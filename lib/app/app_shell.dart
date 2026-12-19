@@ -6,7 +6,7 @@ import 'package:app_lecturador/features/consumos/presentation/pages/consumos_pag
 import 'package:app_lecturador/features/consumos/presentation/providers/consumo_providers.dart';
 import 'package:app_lecturador/features/home/presentation/pages/home_page.dart';
 import 'package:app_lecturador/features/home/presentation/providers/home_provider.dart';
-import 'package:app_lecturador/features/home/presentation/providers/home_tracking_provider.dart';
+import 'package:app_lecturador/features/home/presentation/providers/barrios_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:app_lecturador/features/mantenimientos/presentation/mantenimientos_view.dart';
@@ -43,6 +43,7 @@ class _AppShellState extends ConsumerState<AppShell> {
   }
 
   void _selectIndex(int index) {
+    if (index == 0) ref.invalidate(resumenBarriosProvider);
     setState(() {
       _currentIndex = index;
     });
@@ -57,17 +58,30 @@ class _AppShellState extends ConsumerState<AppShell> {
 
     ref.read(consumoSearchProvider.notifier).state = '';
     ref.read(consumoOnlyPendingProvider.notifier).state = true;
-    await ref.read(consumoNotifierProvider.notifier).loadConsumos(
-          year: parts.first,
-          month: parts.last,
-          direccionId: null,
-        );
+    final snapshot = ref.read(resumenBarriosProvider).valueOrNull;
+    if (snapshot != null && snapshot.month == month) {
+      ref.read(consumoNotifierProvider.notifier).applyResumen(snapshot);
+    } else {
+      await ref.read(consumoNotifierProvider.notifier).loadConsumos(
+            year: parts.first,
+            month: parts.last,
+            direccionId: null,
+          );
+    }
 
     if (!mounted) {
       return;
     }
 
     _selectIndex(1);
+  }
+
+  Future<void> _openBarrio(String barrio) async {
+    ref.read(consumoBarrioProvider.notifier).state = barrio;
+    final now = DateTime.now();
+    await _openPendingConsumosForMonth(
+      "${now.year}-${now.month.toString().padLeft(2, '0')}",
+    );
   }
 
   Future<void> refreshCurrentSection() async {
@@ -84,7 +98,7 @@ class _AppShellState extends ConsumerState<AppShell> {
             direccionId: null,
           );
       if (!mounted) return;
-      ref.invalidate(homeTrackingProvider);
+      ref.invalidate(resumenBarriosProvider);
       await ref.read(reporteHomeProvider.notifier).loadReporte();
       return;
     }
@@ -132,12 +146,17 @@ class _AppShellState extends ConsumerState<AppShell> {
     final currentSection = _sections[_currentIndex];
     final screens = [
       HomeScreen(
+        onOpenBarrio: _openBarrio,
         onOpenConsumos: () {
+          ref.read(consumoBarrioProvider.notifier).state = null;
           ref.read(consumoSearchProvider.notifier).state = '';
           ref.read(consumoOnlyPendingProvider.notifier).state = false;
           _selectIndex(1);
         },
-        onOpenPendingConsumos: _openPendingConsumosForMonth,
+        onOpenPendingConsumos: (month) {
+          ref.read(consumoBarrioProvider.notifier).state = null;
+          return _openPendingConsumosForMonth(month);
+        },
       ),
       const ConsumosView(),
       MantenimientosView(key: _mantenimientosKey),

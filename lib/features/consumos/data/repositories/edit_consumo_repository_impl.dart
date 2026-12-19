@@ -14,7 +14,9 @@ class EditConsumoImpl implements EditConsumoRepository {
       int consumoActual,
       int consumoAnterior,
       String? foto,
-      bool habilitarLecturaAnterior) async {
+      bool habilitarLecturaAnterior,
+      {bool medidorNuevo = false,
+      String? motivoCambio}) async {
     if (idConsumo == null) {
       throw Exception('idConsumo es requerido para editar');
     }
@@ -26,6 +28,8 @@ class EditConsumoImpl implements EditConsumoRepository {
       consumoAnterior: consumoAnterior,
       foto: foto,
       habilitarLecturaAnterior: habilitarLecturaAnterior,
+      medidorNuevo: medidorNuevo,
+      motivoCambio: motivoCambio,
     );
   }
 }

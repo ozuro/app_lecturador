@@ -6,6 +6,7 @@ import 'package:app_lecturador/features/consumos/domain/repositories/consumo_rep
 
 class ConsumosRepositoryImpl implements ConsumosRepository {
   final ConsumosRemoteDataSource remote;
+  final _pending = <(String, String?), Future<LecturasResumenEntity>>{};
 
   ConsumosRepositoryImpl(this.remote);
 
@@ -14,10 +15,17 @@ class ConsumosRepositoryImpl implements ConsumosRepository {
     required String month,
     String? direccionId,
   }) {
-    return remote.getConexiones(
-      month: month,
-      direccionId: direccionId,
-    );
+    final key = (month, direccionId);
+    return _pending.putIfAbsent(
+        key,
+        () => remote
+                .getConexiones(
+              month: month,
+              direccionId: direccionId,
+            )
+                .whenComplete(() {
+              _pending.remove(key);
+            }));
   }
 
   @override

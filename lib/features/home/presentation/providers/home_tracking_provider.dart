@@ -50,7 +50,7 @@ final homeTrackingProvider = FutureProvider<HomeTrackingSummary>((ref) async {
     final monthKey = '${date.year}-${date.month.toString().padLeft(2, '0')}';
     final result = await repository.getConexiones(month: monthKey);
     final pendingConnections = result.conexiones
-        .where((conexion) => !conexion.tieneLecturaRegistrada)
+        .where((conexion) => conexion.lecturaPendiente)
         .toList();
 
     months.add(MonthTrackingStatus(

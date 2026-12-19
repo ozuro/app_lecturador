@@ -10,6 +10,63 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   group('ConsumoNotifier', () {
+    test('conserva datos si falla refresco y limpia al consultar otro periodo',
+        () async {
+      final conexion = Conexion(
+          id: 1,
+          medidor: true,
+          cliente: Cliente(nombres: 'Ana'),
+          direccion: Direccion(nombre: 'Central'));
+      final repository = _FakeConsumosRepository(
+          resumen: LecturasResumenEntity(
+        month: '2026-12',
+        total: 1,
+        conLectura: 0,
+        sinLectura: 1,
+        direcciones: [],
+        conexiones: [conexion],
+      ));
+      final notifier = ConsumoNotifier(repository);
+      await notifier.loadConsumos(year: '2026', month: '12');
+      repository.loadError = Exception('fallo temporal');
+      await notifier.loadConsumos(year: '2026', month: '12');
+      expect(notifier.state.hasLoaded, isTrue);
+      expect(notifier.state.data.single.id, 1);
+      expect(notifier.state.error, contains('fallo temporal'));
+      await notifier.loadConsumos(year: '2026', month: '11');
+      expect(notifier.state.hasLoaded, isFalse);
+      expect(notifier.state.data, isEmpty);
+      expect(notifier.state.totalConexiones, 0);
+    });
+
+    test('abre resumen cargado y limpia el error sin repetir la consulta',
+        () async {
+      final notifier = ConsumoNotifier(
+          _FakeConsumosRepository(loadError: Exception('JSON invalido')));
+      await notifier.loadConsumos(year: '2026', month: '12', direccionId: '1');
+      expect(notifier.state.error, isNotNull);
+      notifier.applyResumen(const LecturasResumenEntity(
+        month: '2026-12',
+        total: 445,
+        conLectura: 356,
+        sinLectura: 0,
+        direcciones: [],
+        conexiones: [],
+      ));
+      expect(notifier.state.error, isNull);
+      expect(notifier.state.isLoading, isFalse);
+      expect(notifier.state.direccionId, isNull);
+      expect(notifier.state.totalConexiones, 445);
+      expect(notifier.state.lecturasFaltantes, 0);
+    });
+    test('limpia la direccion al volver a todos los barrios', () async {
+      final notifier = ConsumoNotifier(_FakeConsumosRepository());
+      await notifier.loadConsumos(year: '2026', month: '03', direccionId: '1');
+      expect(notifier.state.direccionId, '1');
+      await notifier.loadConsumos(year: '2026', month: '03');
+      expect(notifier.state.direccionId, isNull);
+    });
+
     test('carga consumos y actualiza el estado correctamente', () async {
       final repository = _FakeConsumosRepository(
         resumen: LecturasResumenEntity(
@@ -107,7 +164,7 @@ class _FakeConsumosRepository implements ConsumosRepository {
 
   final LecturasResumenEntity? resumen;
   final BusquedaClienteEntity? searchResult;
-  final Exception? loadError;
+  Exception? loadError;
   final Exception? searchError;
 
   @override

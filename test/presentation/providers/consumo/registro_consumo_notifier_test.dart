@@ -33,14 +33,9 @@ class _FakeRegistroRepository implements RegistroConsumoRepository {
   final Exception? error;
 
   @override
-  Future<void> registroConsumo(
-    int idconexion,
-    String fecha,
-    int consumoActual,
-    int consumoAnterior,
-    String? foto,
-    bool habilitarLecturaAnterior,
-  ) async {
+  Future<void> registroConsumo(int idconexion, String fecha, int consumoActual,
+      int consumoAnterior, String? foto, bool habilitarLecturaAnterior,
+      {bool medidorNuevo = false, String? motivoCambio}) async {
     if (error != null) throw error!;
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:app_lecturador/features/consumos/data/repositories/consumo_repository_impl.dart';
 import 'dart:convert';
 
 import 'package:app_lecturador/features/consumos/data/datasources/consumo_remote_datasource.dart';
@@ -17,6 +19,24 @@ void main() {
         'data': [],
       });
 
+  test('comparte consultas simultaneas y permite actualizar despues', () async {
+    final response = Completer<http.Response>();
+    var calls = 0;
+    final repository = ConsumosRepositoryImpl(
+        ConsumosRemoteDataSource(client: MockClient((request) {
+      calls++;
+      return response.future;
+    })));
+    final first = repository.getConexiones(month: '2026-12');
+    final second = repository.getConexiones(month: '2026-12');
+    expect(identical(first, second), isTrue);
+    response.complete(http.Response(validResponse(), 200));
+    await Future.wait([first, second]);
+    expect(calls, 1);
+    await repository.getConexiones(month: '2026-12');
+    expect(calls, 2);
+  });
+
   test(
       'reintenta una lectura con JSON inválido conservando filtros y credenciales',
       () async {
@@ -34,7 +54,7 @@ void main() {
         {'month': '2026-12', 'direccion_id': '8'});
     expect(requests.last.headers['Authorization'], 'Bearer test-token');
     expect(summary.conLectura, 356);
-    expect(summary.sinLectura, 89);
+    expect(summary.sinLectura, 0);
   });
 
   test('limita el reintento y no incluye el cuerpo privado en el error',
